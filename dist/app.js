@@ -179,13 +179,16 @@ function moveRows(mon) {
     return [...levels].filter(([id]) => !ownMoves.has(id)).sort((a, b) => a[1] - b[1])
       .map(([id, level]) => ({ move: dex.moves[id], level }));
   }
-  const ids = {
+  return [...new Set(sourceMoveIds(mon, activeTab))].map(id => ({ move: dex.moves[id] }));
+}
+
+function sourceMoveIds(mon, source) {
+  return {
     'TM / HM': mon.tmMoves?.map(id => dex.tmMoves[id]),
     'Tutor': mon.tutorMoves?.map(id => dex.tutorMoves[id]),
     'Egg': mon.eggMoves,
     'Event': mon.eventMoves
-  }[activeTab];
-  return [...new Set(ids ?? [])].map(id => ({ move: dex.moves[id] }));
+  }[source] ?? [];
 }
 
 function learnset(mon) {
@@ -499,8 +502,23 @@ function editCatch(route, species, evolutionDraft) {
     row.insertCell().textContent = '0';
     totals.push(row.insertCell());
   });
-  const moveFields = Array.from({length: 4}, (_, i) =>
-    selectField(`Move ${i + 1}`, [['Empty', 0], ...editorMoves], entry.moves[i] ?? 0));
+  const moveIds = new Set([
+    ...engine.levelMoves(mon, state.save, state.cap).map(({move}) => move?.ID),
+    ...sourceMoveIds(mon, 'TM / HM'),
+    ...sourceMoveIds(mon, 'Tutor')
+  ]);
+  const moveOptions = [['Empty', 0], ...editorOptions([...moveIds].map(id => dex.moves[id]).filter(Boolean))];
+  const moveFields = Array.from({length: 4}, (_, i) => {
+    const recorded = entry.moves[i];
+    const field = selectField(`Move ${i + 1}`, moveOptions, recorded ?? 0);
+    if (dex.moves[recorded] && !moveIds.has(recorded)) {
+      const option = new Option(`${dex.moves[recorded].name} (recorded · unavailable)`, recorded);
+      option.disabled = true;
+      field.input.append(option);
+      field.input.value = String(recorded);
+    }
+    return field;
+  });
   const moveGroup = element('div', 'editor-grid');
   moveGroup.append(...moveFields.map(field => field.wrapper));
   const mode = element('p', 'muted stat-mode', 'Min Grinding Mode');
@@ -579,7 +597,6 @@ function editorOptions(records) {
 }
 
 const editorItems = editorOptions(dex.items);
-const editorMoves = editorOptions(dex.moves);
 $('cancel-catch').onclick = $('discard-catch').onclick = () => $('catch-editor').close();
 
 function showError(message) {
