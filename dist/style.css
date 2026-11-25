@@ -96,7 +96,8 @@ a { color: var(--accent); }
 .team-card { background: var(--panel); }
 .team-empty { border-style: dashed; color: var(--muted); display: grid; place-items: center; min-height: 80px; font-size: .85rem; }
 .team-identity { display: flex; align-items: center; gap: .5rem; }
-.team-identity button { margin-left: auto; }
+.team-identity button:first-of-type { margin-left: auto; }
+.team-identity button { padding-inline: .35rem; }
 .team-types { margin-top: .35rem; }
 .team-traits { display: flex; flex-wrap: wrap; gap: .35rem .75rem; font-size: .84rem; margin-top: .55rem; }
 .stat-strip { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .2rem; margin: .65rem 0; text-align: center; }
@@ -122,6 +123,9 @@ a { color: var(--accent); }
 .editor-field { display: grid; gap: .25rem; color: var(--muted); font-size: .8rem; }
 .editor-field > * { min-width: 0; color: var(--ink); }
 .editor-stats { margin-top: .7rem; }
+.catch-level { padding: .55rem 0; }
+.evolve-options { margin-top: 1rem; border-top: 1px solid var(--edge); padding-top: .75rem; }
+.evolve-option { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; margin-top: .4rem; }
 .stat-mode { margin: .45rem 0 .8rem; text-align: right; }
 .editor-actions { display: flex; gap: .5rem; justify-content: end; padding: .65rem 1rem; border-top: 1px solid var(--edge); }
 @media (max-width: 900px) {

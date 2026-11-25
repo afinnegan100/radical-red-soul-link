@@ -319,7 +319,7 @@ function setView(next) {
 function battleEntry(entry) {
   return {
     ...entry,
-    level: entry.level ?? state.cap,
+    level: state.cap,
     nature: entry.nature ?? 'Hardy',
     moves: entry.moves ?? []
   };
@@ -330,6 +330,12 @@ function possibleAbilities(mon) {
     const [id, variant] = engine.ability(state.save, mon.ID, pair);
     return id && dex.abilities[id] ? [{id, variant, slot}] : [];
   });
+}
+
+const levelEvolutionMethods = new Set([4, 8, 9, 10, 11, 12, 13, 16, 18, 20, 21, 22, 23, 28, 30, 31]);
+
+function nextEvolutions(mon) {
+  return (mon.evolutions ?? []).filter(([method, , id]) => method !== 254 && dex.species[id]);
 }
 
 function abilityName({id, variant}) {
@@ -367,6 +373,14 @@ function renderBox() {
     name.append(element('h3', '', mon.key), element('span', 'muted', `Lv. ${entry.level} · ${entry.nature}`));
     identity.append(sprite(mon), name, button('Edit', 'text', () => editCatch(route)));
     identity.lastChild.setAttribute('aria-label', `Edit ${mon.key}`);
+    if (nextEvolutions(mon).length) {
+      const evolve = button('Evolve', 'text', () => {
+        editCatch(route);
+        $('catch-fields').querySelector('.evolve-options').focus();
+      });
+      evolve.setAttribute('aria-label', `Evolve ${mon.key}`);
+      identity.append(evolve);
+    }
     const typing = element('div', 'team-types');
     typing.append(...[...new Set(mon.type)].map(typeBadge));
     const traits = element('div', 'team-traits');
@@ -430,17 +444,11 @@ function selectField(label, options, value) {
   return {wrapper, input};
 }
 
-function numberField(label, min, max, value) {
-  const input = element('input');
-  Object.assign(input, { type: 'number', min, max, value, required: true });
-  input.setAttribute('aria-label', label);
-  return input;
-}
-
-function editCatch(route, species) {
+function editCatch(route, species, evolutionDraft) {
   const stored = state.entries[route];
   const mon = species ?? dex.species[stored.id];
-  const entry = battleEntry(species && stored?.id !== mon.ID ? { id: mon.ID, team: stored?.team } : (stored ?? {id: mon.ID}));
+  const entry = battleEntry(evolutionDraft ?? (species && stored?.id !== mon.ID
+    ? { id: mon.ID, team: stored?.team } : (stored ?? {id: mon.ID})));
   const slots = possibleAbilities(mon);
   const abilities = slots.map(ability => [`${abilityName(ability)} (${['Slot 1', 'Slot 2', 'Hidden'][ability.slot]})`, `${ability.id}:${ability.variant}:${ability.slot}`]);
   const abilityKey = ability => `${ability.id}:${ability.variant}:${ability.slot}`;
@@ -455,9 +463,8 @@ function editCatch(route, species) {
     const minus = engine.stats.find(stat => engine.natureEffect(name, stat) < 0);
     return [plus ? `${name} (+${plus}, −${minus})` : name, name];
   }), entry.nature);
-  const level = numberField('Level', 1, 100, entry.level);
-  const levelLabel = element('label', 'editor-field', 'Level');
-  levelLabel.append(level);
+  const levelLabel = element('div', 'editor-field', 'Level cap');
+  levelLabel.append(element('strong', 'catch-level', entry.level));
   const details = element('div', 'editor-grid');
   details.append(levelLabel, nature.wrapper, ability.wrapper, item.wrapper);
   const statTable = element('table', 'editor-stats');
@@ -482,13 +489,19 @@ function editCatch(route, species) {
   const moveGroup = element('div', 'editor-grid');
   moveGroup.append(...moveFields.map(field => field.wrapper));
   const mode = element('p', 'muted stat-mode', 'Min Grinding Mode');
-  const read = () => ({
-    ...entry,
-    level: level.valueAsNumber,
-    nature: nature.input.value,
-    item: Number(item.input.value),
-    moves: moveFields.map(field => Number(field.input.value))
-  });
+  const read = () => {
+    const draft = {
+      ...entry,
+      nature: nature.input.value,
+      item: Number(item.input.value),
+      moves: moveFields.map(field => Number(field.input.value))
+    };
+    if (ability.input.value) {
+      const [id, variant, slot] = ability.input.value.split(':').map(Number);
+      draft.ability = {id, variant, slot};
+    } else delete draft.ability;
+    return draft;
+  };
   const update = () => {
     engine.battleStats(mon, read()).forEach((value, i) => {
       totals[i].textContent = Number.isFinite(value) ? value : '—';
@@ -497,22 +510,49 @@ function editCatch(route, species) {
   $('catch-title').textContent = mon.key;
   $('catch-route').textContent = route;
   $('catch-fields').replaceChildren(details, statTable, mode, moveGroup);
+  const next = nextEvolutions(mon);
+  if (stored?.id === mon.ID && next.length) {
+    const evolutions = element('section', 'evolve-options');
+    evolutions.tabIndex = -1;
+    evolutions.append(element('h3', '', 'Evolve'));
+    for (const edge of next) {
+      const [method, level, id] = edge;
+      const target = dex.species[id];
+      const line = element('div', 'evolve-option');
+      const evolve = button(target.key, 'secondary', () => {
+        const draft = read();
+        const targetAbilities = possibleAbilities(target);
+        const oldSlot = draft.ability?.slot;
+        draft.ability = targetAbilities.find(option => option.slot === oldSlot)
+          ?? (oldSlot === 1 ? targetAbilities.find(option => option.slot === 0) : undefined);
+        draft.id = id;
+        editCatch(route, target, draft);
+        $('catch-form').querySelector('[type=submit]').focus();
+      });
+      evolve.disabled = levelEvolutionMethods.has(method) && level > state.cap;
+      line.append(evolve, element('span', 'muted', condition(edge)));
+      evolutions.append(line);
+    }
+    $('catch-fields').append(evolutions);
+  }
   const form = $('catch-form');
+  form.querySelector('[type=submit]').textContent = evolutionDraft ? `Evolve to ${mon.key}` : 'Save Pokémon';
   form.oninput = update;
   form.onsubmit = event => {
     event.preventDefault();
     const draft = read();
-    if (ability.input.value) {
-      const [id, variant, slot] = ability.input.value.split(':').map(Number);
-      draft.ability = {id, variant, slot};
-    } else delete draft.ability;
+    delete draft.level;
     state.entries[route] = draft;
+    if (selected === route) {
+      preview = undefined;
+      activeTab = 'Level up';
+    }
     $('catch-editor').close();
     persist();
     render();
   };
   update();
-  $('catch-editor').showModal();
+  if (!$('catch-editor').open) $('catch-editor').showModal();
 }
 
 function editorOptions(records) {
@@ -555,6 +595,7 @@ $('cap').addEventListener('input', () => {
   state.cap = value;
   persist();
   if (view === 'encounters') renderDetails();
+  else renderBox();
 });
 $('cap').addEventListener('change', () => { $('cap').value = state.cap; });
 $('import').onclick = () => $('file').click();

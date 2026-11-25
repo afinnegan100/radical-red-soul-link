@@ -4,9 +4,9 @@ Open `dist/index.html` in a browser. This static app has no installation or buil
 
 Use **Import save** to select your emulator's in-game battery save after saving in Radical Red. The app reads the trainer ID and randomizer settings locally, then derives the abilities and level-up moves for each species.
 
-In **Encounters**, choose a location and species, then enter the catch's ability, held item, nature, level, and moves. Evolution buttons preview the family's possible abilities and learnsets. The level cap filters level-up and pre-evolution moves.
+In **Encounters**, choose a location and species, then enter the catch's ability, held item, nature, and moves. Evolution buttons preview the family's possible abilities and learnsets. The level cap filters level-up and pre-evolution moves.
 
-In **Box & Team**, add up to six caught Pokémon to your team. Each team card shows its moves and six calculated stats. New entries start at the current level cap with Hardy nature. Stats use Min Grinding Mode with 31 IVs and 0 EVs in every stat.
+In **Box & Team**, add up to six caught Pokémon to your team. Each team card shows its moves and six calculated stats. All catches follow the current level cap. Stats use Min Grinding Mode with 31 IVs and 0 EVs in every stat. Open a catch and choose **Evolve** to record a direct evolution. Level-based options unlock at the listed level cap. Confirm the evolved form to keep its team membership, item, nature, and moves and use the new form's abilities.
 
 The encounter box, level cap, and decoded save settings are stored in this browser. Importing a different save updates encounter previews. Recorded catch abilities and other catch details are saved separately.
 
