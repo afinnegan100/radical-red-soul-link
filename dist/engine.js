@@ -81,6 +81,50 @@ globalThis.rrEngine = (() => {
     });
   }
 
-  return { readSave, ability, move, levelMoves, natures, stats, order, natureEffect, battleStats };
+  const statusEffects = [
+    [/\bflinch\w*/i, 'flinch'], [/\bburn\w*/i, 'burn'],
+    [/\bfrostbit\w*/i, 'frostbite'], [/\bfreez\w*|\bfrozen\b/i, 'freeze'],
+    [/\bparaly\w*/i, 'paralysis'], [/\bconfus\w*/i, 'confusion'],
+    [/\b(?:badly|severely) poison/i, 'bad poison'], [/\bpoison\w*/i, 'poison'],
+    [/\bsleep\b/i, 'sleep']
+  ];
+  const statNames = [
+    [/\bsp\.?\s*(?:def\.?|defense)\b/i, 'Sp. Def'],
+    [/\bsp\.?\s*(?:atk\.?|attack)\b/i, 'Sp. Atk'],
+    [/\b(?:defense|def)\b/i, 'Def'], [/\b(?:attack|atk)\b/i, 'Atk'],
+    [/\bspeed\b/i, 'Speed'], [/\baccuracy\b/i, 'accuracy'],
+    [/\ball (?:the user's )?stats\b/i, 'all stats']
+  ];
+
+  function moveEffect(move) {
+    const description = move.description?.trim().replace(/\s+/g, ' ') ?? '';
+    const chance = move.secondaryEffectChance;
+    const effects = [];
+    if (chance > 0 && chance < 100) {
+      const normalized = description.replace(/\bSp\./gi, 'Sp');
+      const clauses = normalized.match(/\b(?:may|can)\b[^!?]*?(?=\.\s+\w|\.$|[!?]|$)/gi) ?? [];
+      const clause = clauses.find(text => statusEffects.some(([pattern]) => pattern.test(text))
+        || /\b(?:lower|cut|raise)\w*\b/i.test(text)) ?? clauses[0] ?? description;
+      const kinds = statusEffects.filter(([pattern]) => pattern.test(clause)).map(([, label]) => label);
+      if (kinds.includes('bad poison')) kinds.splice(kinds.indexOf('poison'), 1);
+      const stat = statNames.find(([pattern]) => pattern.test(clause))?.[1];
+      const change = clause.match(/\b(lower|cut|raise)\w*/i)?.[1].toLowerCase();
+      if (stat && change) kinds.push(`${stat} ${change === 'raise' ? 'up' : 'down'}`);
+      if (/deal double damage/i.test(clause) && move.name === 'Fickle Beam') kinds.push('double damage');
+      if (move.name === 'Tri Attack' || move.name === 'Dire Claw') {
+        return `${chance}% ${kinds.slice(0, -1).join(', ')} or ${kinds.at(-1)}`;
+      }
+      if (kinds.length === 1) effects.push(`${chance}% ${kinds[0]}`);
+      if (kinds.length > 1 || !kinds.length) return description;
+    }
+    if (/absorbs? half (?:the )?damage/i.test(description)) effects.push('Heals ½ damage dealt');
+    if (/hurts the user|damages the user|recoil/i.test(description)) effects.push('Recoil');
+    if (/recharges unless it KOs/i.test(description)) effects.push('Recharge unless it KOs');
+    if (/high critical-hit ratio|high chance of a critical hit/i.test(description)) effects.push('High crit rate');
+    if (effects.length) return effects.join(' · ');
+    return description;
+  }
+
+  return { readSave, ability, move, levelMoves, natures, stats, order, natureEffect, battleStats, moveEffect };
 })();
 

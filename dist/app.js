@@ -399,9 +399,12 @@ function renderBox() {
       const move = dex.moves[entry.moves[slot]];
       const row = element('li');
       if (move) {
-        const stats = [dex.splits[move.split], move.power > 1 ? `${move.power} power` : '',
-          move.accuracy ? `${move.accuracy}% accuracy` : '', `${move.pp} PP`].filter(Boolean);
-        row.append(info(move.name, `${stats.join(' · ')}. ${move.description}`), typeBadge(move.type));
+        const heading = element('div', 'team-move-heading');
+        const stats = element('span', 'team-move-stats', `${move.power > 1 ? move.power : move.power === 1 ? 'Var.' : '—'} BP · ${move.pp} PP`);
+        heading.append(info(move.name, move.description), stats, typeBadge(move.type));
+        row.append(heading);
+        const effect = engine.moveEffect(move);
+        if (effect) row.append(element('span', 'team-move-effect', effect));
       }
       else row.append(element('span', 'muted', '—'));
       moves.append(row);
