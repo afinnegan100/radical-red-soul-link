@@ -124,6 +124,7 @@ a { color: var(--accent); }
 .editor-field > * { min-width: 0; color: var(--ink); }
 .editor-stats { margin-top: .7rem; }
 .catch-level { padding: .55rem 0; }
+.dead-status { color: #ffab9f; font-size: .8rem; font-weight: 650; padding-inline: .3rem; }
 .evolve-options { margin-top: 1rem; border-top: 1px solid var(--edge); padding-top: .75rem; }
 .evolve-option { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; margin-top: .4rem; }
 .stat-mode { margin: .45rem 0 .8rem; text-align: right; }

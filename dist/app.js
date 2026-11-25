@@ -98,12 +98,12 @@ function renderRoutes() {
   const query = normalize($('query').value);
   const filter = $('filter').value;
   const caught = Object.values(state.entries);
-  $('count').textContent = `${caught.length} / ${locations.length} caught · ${caught.filter(entry => entry.team).length} / 6 on team`;
+  $('count').textContent = `${caught.length} / ${locations.length} caught · ${teamRoutes().length} / 6 on team`;
   const rows = locations.flatMap(route => {
     const entry = state.entries[route];
     const mon = dex.species[entry?.id];
-    if (filter === 'caught' && !entry || filter === 'empty' && entry || filter === 'team' && !entry?.team) return [];
-    if (!normalize(route + ' ' + (mon?.key ?? '')).includes(query)) return [];
+    if (filter === 'caught' && !entry || filter === 'empty' && entry || filter === 'team' && (!entry?.team || entry.dead)) return [];
+    if (!normalize(route + ' ' + (mon?.key ?? '') + ' ' + (entry?.nickname ?? '')).includes(query)) return [];
     const row = button('', 'route' + (route === selected ? ' selected' : ''), () => {
       selected = route;
       preview = undefined;
@@ -115,8 +115,8 @@ function renderRoutes() {
     row.setAttribute('aria-pressed', String(route === selected));
     const icon = mon ? sprite(mon) : element('span', 'empty-icon', '+');
     const text = element('span', 'route-text');
-    text.append(element('span', 'route-name', route), element('strong', '', mon?.key ?? 'Add Pokémon'));
-    row.append(icon, text, element('span', 'route-end', entry?.team ? '◆ Team' : '›'));
+    text.append(element('span', 'route-name', route), element('strong', '', entry?.nickname || mon?.key || 'Add Pokémon'));
+    row.append(icon, text, element('span', entry?.dead ? 'dead-status' : 'route-end', entry?.dead ? 'Dead' : entry?.team ? '◆ Team' : '›'));
     return [row];
   });
   $('routes').replaceChildren(...rows);
@@ -253,6 +253,8 @@ function renderDetails() {
   const names = element('div');
   names.append(element('small', 'muted', mon.ID === caught.ID ? 'CAUGHT POKÉMON' : 'EVOLUTION PREVIEW'),
     element('h3', 'species-title', mon.key), ...[...new Set(mon.type)].map(typeBadge));
+  if (entry.nickname) names.append(element('span', 'muted', entry.nickname));
+  if (entry.dead) names.append(element('span', 'dead-status', 'Dead'));
   const actions = element('div', 'actions');
   actions.append(button('Open in box', 'secondary', () => {
     setView('box');
@@ -344,7 +346,7 @@ function abilityName({id, variant}) {
 }
 
 function teamRoutes() {
-  return locations.filter(route => state.entries[route]?.team);
+  return locations.filter(route => state.entries[route]?.team && !state.entries[route].dead);
 }
 
 function statStrip(mon, entry) {
@@ -370,7 +372,8 @@ function renderBox() {
     const card = element('article', 'team-card');
     const identity = element('div', 'team-identity');
     const name = element('div');
-    name.append(element('h3', '', mon.key), element('span', 'muted', `Lv. ${entry.level} · ${entry.nature}`));
+    name.append(element('h3', '', entry.nickname || mon.key),
+      element('span', 'muted', [entry.nickname && mon.key, `Lv. ${entry.level}`, entry.nature].filter(Boolean).join(' · ')));
     identity.append(sprite(mon), name, button('Edit', 'text', () => editCatch(route)));
     identity.lastChild.setAttribute('aria-label', `Edit ${mon.key}`);
     if (nextEvolutions(mon).length) {
@@ -405,7 +408,10 @@ function renderBox() {
   }));
   const caught = locations.filter(route => state.entries[route]);
   const query = normalize($('box-search').value);
-  const matches = caught.filter(route => normalize(route + ' ' + dex.species[state.entries[route].id].key).includes(query));
+  const matches = caught.filter(route => {
+    const entry = state.entries[route];
+    return normalize([route, dex.species[entry.id].key, entry.nickname].join(' ')).includes(query);
+  });
   $('box-count').textContent = String(caught.length);
   $('box-list').replaceChildren(...matches.map(route => {
     const entry = state.entries[route];
@@ -413,18 +419,20 @@ function renderBox() {
     const row = element('div', 'catch-row');
     const open = button('', 'catch-open', () => editCatch(route));
     const label = element('span');
-    label.append(element('strong', '', mon.key), element('small', 'muted', route));
+    label.append(element('strong', '', entry.nickname || mon.key),
+      element('small', 'muted', entry.nickname ? `${mon.key} · ${route}` : route));
     open.append(sprite(mon), label);
     const types = element('div', 'catch-types');
     types.append(...[...new Set(mon.type)].map(typeBadge));
     const teamButton = button(entry.team ? 'Remove from team' : 'Add to team', 'secondary', () => {
+      if (entry.dead) return;
       entry.team = !entry.team;
       persist();
       renderBox();
     });
     teamButton.disabled = !entry.team && team.length >= 6;
     if (teamButton.disabled) teamButton.title = 'Team is full';
-    row.append(open, types, teamButton);
+    row.append(open, types, entry.dead ? element('span', 'dead-status', 'Dead') : teamButton);
     return row;
   }));
   if (!matches.length) {
@@ -465,8 +473,15 @@ function editCatch(route, species, evolutionDraft) {
   }), entry.nature);
   const levelLabel = element('div', 'editor-field', 'Level cap');
   levelLabel.append(element('strong', 'catch-level', entry.level));
+  const nicknameLabel = element('label', 'editor-field', 'Nickname');
+  const nickname = element('input');
+  nickname.type = 'text';
+  nickname.maxLength = 24;
+  nickname.value = entry.nickname ?? '';
+  nicknameLabel.append(nickname);
+  const status = selectField('Status', [['Alive', 'alive'], ['Dead', 'dead']], entry.dead ? 'dead' : 'alive');
   const details = element('div', 'editor-grid');
-  details.append(levelLabel, nature.wrapper, ability.wrapper, item.wrapper);
+  details.append(nicknameLabel, status.wrapper, levelLabel, nature.wrapper, ability.wrapper, item.wrapper);
   const statTable = element('table', 'editor-stats');
   const header = statTable.createTHead().insertRow();
   for (const title of ['Stat', 'Base', 'IV', 'EV', 'Total']) {
@@ -492,6 +507,8 @@ function editCatch(route, species, evolutionDraft) {
   const read = () => {
     const draft = {
       ...entry,
+      nickname: nickname.value.trim(),
+      dead: status.input.value === 'dead',
       nature: nature.input.value,
       item: Number(item.input.value),
       moves: moveFields.map(field => Number(field.input.value))
@@ -542,6 +559,7 @@ function editCatch(route, species, evolutionDraft) {
     event.preventDefault();
     const draft = read();
     delete draft.level;
+    if (draft.dead) draft.team = false;
     state.entries[route] = draft;
     if (selected === route) {
       preview = undefined;

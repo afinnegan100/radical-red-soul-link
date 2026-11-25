@@ -10,4 +10,6 @@ In **Box & Team**, add up to six caught Pokémon to your team. Each team card sh
 
 The encounter box, level cap, and decoded save settings are stored in this browser. Importing a different save updates encounter previews. Recorded catch abilities and other catch details are saved separately.
 
+Use the catch editor to set a nickname or mark a Pokémon Dead. Dead Pokémon stay in the box and are removed from the team.
+
 Species, sprites, move data, and randomizer tables come from [Radical Red Dex](https://github.com/JwowSquared/Radical-Red-Pokedex/tree/488a0918194d567b5f7b02c396118d51fb9c81ce). To regenerate the bundled data from a local checkout of that revision, run `node build-data.cjs <checkout-path>`.
