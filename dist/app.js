@@ -400,8 +400,14 @@ function renderBox() {
       const row = element('li');
       if (move) {
         const heading = element('div', 'team-move-heading');
-        const stats = element('span', 'team-move-stats', `${move.power > 1 ? move.power : move.power === 1 ? 'Var.' : '—'} BP · ${move.pp} PP`);
-        heading.append(info(move.name, move.description), stats, typeBadge(move.type));
+        const category = dex.splits[move.split];
+        const icon = element('img', 'team-move-category');
+        icon.src = dex.sprites[category];
+        icon.alt = category;
+        icon.title = category;
+        const power = element('span', 'team-move-power', move.power > 1 ? `${move.power} BP` : move.power === 1 ? 'Var. BP' : '');
+        const pp = element('span', 'team-move-pp', `${move.pp} PP`);
+        heading.append(info(move.name, move.description), icon, typeBadge(move.type), power, pp);
         row.append(heading);
         const effect = engine.moveEffect(move);
         if (effect) row.append(element('span', 'team-move-effect', effect));
