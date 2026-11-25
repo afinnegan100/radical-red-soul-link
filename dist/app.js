@@ -405,8 +405,11 @@ function renderBox() {
         icon.src = dex.sprites[category];
         icon.alt = category;
         icon.title = category;
-        const power = element('span', 'team-move-power', move.power > 1 ? `${move.power} BP` : move.power === 1 ? 'Var. BP' : '');
-        const pp = element('span', 'team-move-pp', `${move.pp} PP`);
+        const power = element('span', 'team-move-power');
+        if (move.power > 1) power.append(element('strong', '', move.power), ' BP');
+        else if (move.power === 1) power.textContent = 'Var. BP';
+        const pp = element('span', 'team-move-pp');
+        pp.append(element('strong', '', move.pp), ' PP');
         heading.append(info(move.name, move.description), icon, typeBadge(move.type), power, pp);
         row.append(heading);
         const effect = engine.moveEffect(move);
