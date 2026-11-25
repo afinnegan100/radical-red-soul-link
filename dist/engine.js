@@ -57,6 +57,30 @@ globalThis.rrEngine = (() => {
       .map(([id, level]) => ({ move: dex.moves[move(save, mon.ID, id)], level }));
   }
 
-  return { readSave, ability, move, levelMoves };
+  const natures = ['Hardy', 'Lonely', 'Brave', 'Adamant', 'Naughty',
+    'Bold', 'Docile', 'Relaxed', 'Impish', 'Lax',
+    'Timid', 'Hasty', 'Serious', 'Jolly', 'Naive',
+    'Modest', 'Mild', 'Quiet', 'Bashful', 'Rash',
+    'Calm', 'Gentle', 'Sassy', 'Careful', 'Quirky'];
+  const stats = ['HP', 'Atk', 'Def', 'SpA', 'SpD', 'Spe'];
+  const order = [0, 1, 2, 4, 5, 3];
+  const natureOrder = ['Atk', 'Def', 'Spe', 'SpA', 'SpD'];
+
+  function natureEffect(nature, stat) {
+    const index = natures.indexOf(nature);
+    if (index < 0) return 0;
+    return Number(natureOrder[Math.floor(index / 5)] === stat) - Number(natureOrder[index % 5] === stat);
+  }
+
+  function battleStats(mon, entry) {
+    return order.map((index, i) => {
+      if (i === 0 && mon.dexID === 292) return 1;
+      const base = Math.floor((2 * mon.stats[index] + 31) * entry.level / 100);
+      if (i === 0) return base + entry.level + 10;
+      return Math.floor((base + 5) * (10 + natureEffect(entry.nature, stats[i])) / 10);
+    });
+  }
+
+  return { readSave, ability, move, levelMoves, natures, stats, order, natureEffect, battleStats };
 })();
 
