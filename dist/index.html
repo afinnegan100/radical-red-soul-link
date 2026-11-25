@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radical Red Soul Link</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="dex-data.js"></script>
+<script defer src="engine.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="mark" aria-hidden="true">↯</span><div><strong>Soul Link</strong><small>RADICAL RED</small></div></div>
+  <div class="tools">
+    <label class="cap">Level cap <input id="cap" type="number" min="1" max="100" value="15"></label>
+    <button id="import" class="primary">↑ Import save</button>
+    <input id="file" type="file" accept=".sav,.srm,.bin" hidden>
+  </div>
+</header>
+<main>
+  <section class="intro">
+    <div><h1>Encounter Box</h1><p>Log your catches and plan your team around your run’s abilities and moves.</p></div>
+    <div class="save"><span class="dot" aria-hidden="true"></span><span id="save-status" role="status">Standard Dex data · No save imported</span><button id="clear-save" class="text" hidden>Disconnect</button></div>
+  </section>
+  <div id="error" role="alert" hidden></div>
+  <div class="layout">
+    <section class="box">
+      <div class="bar"><div><h2>Locations</h2><p id="count"></p></div><select id="filter" aria-label="Filter encounters"><option value="all">All slots</option><option value="caught">Caught</option><option value="empty">Empty</option><option value="team">Team</option></select></div>
+      <label class="search"><span aria-hidden="true">⌕</span><input id="query" type="search" placeholder="Find a route or Pokémon" aria-label="Find a route or Pokémon"></label>
+      <div id="routes"></div>
+    </section>
+    <section class="inspector" aria-label="Pokémon details">
+      <div class="bar"><div><h2>Pokémon details</h2><p id="location"></p></div></div>
+      <div id="details"></div>
+    </section>
+  </div>
+  <footer>Save data and encounter entries stay in this browser. <a href="https://dex.radicalred.net/" target="_blank" rel="noopener">Radical Red Dex ↗</a></footer>
+</main>
+<dialog id="picker">
+  <form method="dialog" class="dialog-head"><div><h2 id="picker-title">Add encounter</h2><p id="picker-route"></p></div><button aria-label="Close">×</button></form>
+  <label class="search"><span aria-hidden="true">⌕</span><input id="species-query" type="search" placeholder="Search Pokémon or form" aria-label="Search Pokémon or form" autofocus></label>
+  <div id="choices"></div>
+</dialog>
+</body>
+</html>
+
