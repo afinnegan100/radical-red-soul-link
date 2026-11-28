@@ -44,10 +44,16 @@
       <div class="section-heading"><h2 id="team-title">Team</h2><span id="team-count"></span></div>
       <div id="team-grid" class="team-grid"></div>
     </section>
-    <details id="team-matchups" class="matchup-panel" hidden>
-      <summary>Team type coverage</summary>
+    <section id="team-matchups" class="matchup-panel team-coverage" aria-labelledby="coverage-title" hidden>
+      <div class="coverage-head">
+        <h2 id="coverage-title">Team type chart</h2>
+        <div role="group" aria-label="Coverage view">
+          <button id="coverage-defense" type="button" aria-pressed="true">Defense</button>
+          <button id="coverage-offense" type="button" aria-pressed="false">Offense</button>
+        </div>
+      </div>
       <div id="matchup-content"></div>
-    </details>
+    </section>
     <section class="box catches" aria-labelledby="box-title">
       <div class="bar"><div><h2 id="box-title">Caught Pokémon</h2><p id="box-count"></p></div>
       <input id="box-search" type="search" placeholder="Search catches" aria-label="Search catches"></div>

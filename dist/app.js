@@ -81,7 +81,8 @@ function matchupTable(headers, rows) {
   const table = element('table', 'matchup-table');
   const heading = table.createTHead().insertRow();
   headers.forEach(text => {
-    const cell = element('th', '', text);
+    const cell = element('th');
+    cell.append(text);
     cell.scope = 'col';
     heading.append(cell);
   });
@@ -126,35 +127,81 @@ function pokemonMatchups(mon, entry) {
   return panel;
 }
 
+let coverageMode = 'defense';
+
+function coverageSummary(label, rows, count, tone, detail) {
+  const section = element('div', `coverage-summary ${tone}`);
+  section.append(element('h3', '', label));
+  const list = element('ul');
+  rows.forEach(row => {
+    const item = element('li');
+    item.append(typeBadge(row.type.ID), element('span', '', detail(row, count)));
+    list.append(item);
+  });
+  if (!rows.length) list.append(element('li', 'muted', 'None'));
+  section.append(list);
+  return section;
+}
+
 function renderTeamMatchups(team) {
   const panel = $('team-matchups');
   panel.hidden = team.length === 0;
+  if (!team.length) return;
+  const defense = coverageMode === 'defense';
   const members = team.map(route => {
     const entry = state.entries[route];
     const mon = dex.species[entry.id];
-    return { name: entry.nickname || mon.key, types: mon.type, moves: damagingMoves(entry) };
+    return { name: entry.nickname || mon.key, mon, moves: damagingMoves(entry) };
   });
   const rows = matchupTypes.map(type => {
-    const factors = members.map(member => typeMultiplier(type.ID, member.types));
-    const weak = factors.filter(value => value > 1).length;
-    const answers = factors.filter(value => value < 1).length;
-    const hits = members.flatMap(member => member.moves
-      .filter(move => moveMultiplier(move, type.ID) > 1)
-      .map(move => `${member.name} · ${move.name}`));
-    return { type, weak, answers, hits, factors };
+    const cells = members.map(({ mon, moves }) => {
+      if (defense) return { value: typeMultiplier(type.ID, mon.type), names: [] };
+      if (!moves.length) return { value: null, names: [] };
+      const factors = moves.map(move => moveMultiplier(move, type.ID));
+      const value = Math.max(...factors);
+      return { value, names: moves.filter((_, i) => factors[i] === value).map(move => move.name) };
+    });
+    return { type, cells,
+      above: cells.filter(({ value }) => value > 1).length,
+      below: cells.filter(({ value }) => value !== null && value < 1).length };
   });
-  const risks = rows.filter(row => row.weak >= 2 || (row.weak && !row.answers));
-  const summary = element('div', 'matchup-group');
-  summary.append(element('strong', '', 'Shared or uncovered weaknesses'),
-    ...(risks.length ? risks.map(row => typeBadge(row.type.ID)) : [element('span', '', 'None')]));
-  const covered = rows.filter(row => row.hits.length).length;
-  $('matchup-content').replaceChildren(summary,
-    element('p', 'muted', `Recorded damaging moves hit ${covered} of ${rows.length} single types super effectively. Defensive matchups use Pokémon typing.`),
-    matchupTable(['Attack type', ...members.map(member => member.name), 'Weak', 'Resist / immune', 'Coverage moves'],
-      rows.map(({ type, weak, answers, hits, factors }) => [type.ID,
-        ...factors.map(value => [multiplierText(value), value > 1 ? 'matchup-weak' : value < 1 ? 'matchup-safe' : '']),
-        [weak, weak > 0 && !answers ? 'matchup-weak' : ''], [answers],
-        [hits.join(', ') || '—', hits.length ? 'matchup-safe' : '']])));
+  const target = $('matchup-content');
+  const total = members.length;
+  const threshold = Math.max(2, Math.ceil(total / 2));
+  const critical = rows.filter(row => row.above >= threshold && row.above > row.below);
+  const weak = rows.filter(row => row.above > row.below && !critical.includes(row));
+  const strong = rows.filter(row => row.below > row.above).sort((a,b) => b.below - a.below);
+  const gaps = rows.filter(row => row.above === 0);
+  const hits = rows.filter(row => row.above > 0).sort((a,b) => b.above - a.above);
+  const weakText = (row, n) => `${row.above}/${n} weak · ${row.below}/${n} resist`;
+  const summary = defense ? [
+    coverageSummary('Shared weaknesses', critical, total, 'coverage-negative', weakText),
+    coverageSummary('Other weak spots', weak, total, 'coverage-negative', weakText),
+    coverageSummary('Defensive strengths', strong, total, 'coverage-positive', (row,n) => `${row.below}/${n} resist · ${row.above}/${n} weak`)
+  ] : [
+    coverageSummary('No super-effective move', gaps, total, 'coverage-negative', (row,n) => `0/${n} hit`),
+    coverageSummary('Super-effective coverage', hits, total, 'coverage-positive', (row,n) => `${row.above}/${n} hit`)
+  ];
+  $('coverage-defense').setAttribute('aria-pressed', String(defense));
+  $('coverage-offense').setAttribute('aria-pressed', String(!defense));
+  const headers = members.map(({ name, mon }) => {
+    const heading = element('span', 'coverage-member');
+    heading.append(sprite(mon), element('span', '', name));
+    return heading;
+  });
+  const table = matchupTable([defense ? 'Attacking type' : 'Defending type', ...headers,
+    ...(defense ? ['Weak', 'Resist / immune'] : ['Super-effective', 'Resisted / immune'])],
+    rows.map(({ type, cells, above, below }) => [type.ID, ...cells.map(({ value, names }) => {
+      const tone = value === null || value === 1 ? '' :
+        (defense ? value > 1 : value < 1) ? 'matchup-weak' : 'matchup-safe';
+      return [value === null ? '—' : multiplierText(value), tone, names.join(', ') ||
+        (value === null ? 'No recorded damaging move' : '')];
+    }), [above, above ? (defense ? 'matchup-weak' : 'matchup-safe') : ''],
+    [below, below ? (defense ? 'matchup-safe' : 'matchup-weak') : '']]));
+  target.replaceChildren(element('p', 'muted', defense
+    ? 'Damage taken by each team member based on typing. Resistance counts include immunities.'
+    : `Best multiplier for each member’s recorded damaging moves against single types. ${hits.length} of ${rows.length} types hit super effectively.`),
+    ...summary, table);
 }
 
 function renderTypeChart() {
@@ -800,6 +847,12 @@ for (const id of ['box-type', 'box-answer']) {
   select.onchange = renderBox;
 }
 $('box-status').onchange = renderBox;
+for (const mode of ['defense', 'offense']) {
+  $(`coverage-${mode}`).onclick = () => {
+    coverageMode = mode;
+    renderTeamMatchups(teamRoutes());
+  };
+}
 renderTypeChart();
 render();
 
