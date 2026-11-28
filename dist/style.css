@@ -165,3 +165,17 @@ dialog::backdrop { background: #08090bc9; }
   .actions { margin-left: 0; width: 100%; }
 }
 
+
+.matchup-panel { margin-block: 1rem; padding: .75rem; border: 1px solid var(--line, #555); border-radius: .65rem; }
+.matchup-panel > summary { cursor: pointer; font-weight: 700; }
+.matchup-panel p { margin-block: .6rem; }
+.matchup-group, .box-filters { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; margin-block: .65rem; }
+.box-filters { padding-inline: 1rem; }
+.matchup-scroll { overflow-x: auto; margin-top: .75rem; }
+.matchup-table { width: 100%; border-collapse: collapse; font-size: .8rem; }
+.matchup-table th, .matchup-table td { padding: .45rem; border: 1px solid var(--line, #555); text-align: center; }
+.matchup-table th:first-child { text-align: left; }
+.matchup-table td:last-child { min-width: 4rem; }
+.matchup-weak { background: #5e2932; color: #ffe0e4; }
+.matchup-safe { background: #204d3e; color: #c7ffeb; }
+.team-card .matchup-panel { margin: 0; }

@@ -49,6 +49,123 @@ function typeBadge(id) {
   return badge;
 }
 
+const matchupTypes = Object.values(dex.types);
+const multiplierText = value => `${value}×`;
+
+function typeMultiplier(attack, defenders) {
+  const chart = dex.types[attack]?.matchup;
+  return [...new Set(defenders)].reduce((total, type) => {
+    const factor = chart?.[type];
+    return total * (factor === 1 ? 0 : factor === 5 ? 0.5 : factor === 20 ? 2 : 1);
+  }, 1);
+}
+
+function moveMultiplier(move, target) {
+  if (move.name === 'Freeze-Dry' && dex.types[target].name === 'Water') return 2;
+  if (move.name === 'Flying Press') {
+    const flying = matchupTypes.find(type => type.name === 'Flying').ID;
+    return typeMultiplier(move.type, [target]) * typeMultiplier(flying, [target]);
+  }
+  return typeMultiplier(move.type, [target]);
+}
+
+function damagingMoves(entry) {
+  return (entry?.moves ?? []).map(id => dex.moves[id])
+    .filter(move => move && move.power > 0 && dex.splits[move.split] !== 'Status');
+}
+
+function matchupTable(headers, rows) {
+  const frame = element('div', 'matchup-scroll');
+  frame.tabIndex = 0;
+  frame.setAttribute('aria-label', 'Scrollable type matchups');
+  const table = element('table', 'matchup-table');
+  const heading = table.createTHead().insertRow();
+  headers.forEach(text => {
+    const cell = element('th', '', text);
+    cell.scope = 'col';
+    heading.append(cell);
+  });
+  const body = table.createTBody();
+  rows.forEach(([type, ...values]) => {
+    const row = body.insertRow();
+    const label = element('th');
+    label.scope = 'row';
+    label.append(typeBadge(type));
+    row.append(label);
+    values.forEach(([text, cls = '', title = '']) => {
+      const cell = element('td', cls, text);
+      if (title) cell.title = title;
+      row.append(cell);
+    });
+  });
+  frame.append(table);
+  return frame;
+}
+
+function pokemonMatchups(mon, entry) {
+  const panel = element('details', 'matchup-panel');
+  panel.append(element('summary', '', 'Type matchups'));
+  for (const value of [4, 2, 0.5, 0.25, 0]) {
+    const types = matchupTypes.filter(type => typeMultiplier(type.ID, mon.type) === value);
+    if (!types.length) continue;
+    const label = value === 0 ? 'Immune' : value > 1 ? 'Weak' : 'Resists';
+    const group = element('div', 'matchup-group');
+    group.append(element('strong', '', `${label} ${multiplierText(value)}`),
+      ...types.map(type => typeBadge(type.ID)));
+    panel.append(group);
+  }
+  const moves = damagingMoves(entry);
+  if (moves.length) {
+    const group = element('div', 'matchup-group');
+    const targets = matchupTypes.filter(type => moves.some(move => moveMultiplier(move, type.ID) > 1));
+    group.append(element('strong', '', 'Moves hit'),
+      ...(targets.length ? targets.map(type => typeBadge(type.ID)) : [element('span', '', 'No super-effective coverage')]));
+    panel.append(group);
+  }
+  panel.append(element('p', 'muted', 'Type chart only. Move coverage is against single types.'));
+  return panel;
+}
+
+function renderTeamMatchups(team) {
+  const panel = $('team-matchups');
+  panel.hidden = team.length === 0;
+  const members = team.map(route => {
+    const entry = state.entries[route];
+    const mon = dex.species[entry.id];
+    return { name: entry.nickname || mon.key, types: mon.type, moves: damagingMoves(entry) };
+  });
+  const rows = matchupTypes.map(type => {
+    const factors = members.map(member => typeMultiplier(type.ID, member.types));
+    const weak = factors.filter(value => value > 1).length;
+    const answers = factors.filter(value => value < 1).length;
+    const hits = members.flatMap(member => member.moves
+      .filter(move => moveMultiplier(move, type.ID) > 1)
+      .map(move => `${member.name} · ${move.name}`));
+    return { type, weak, answers, hits, factors };
+  });
+  const risks = rows.filter(row => row.weak >= 2 || (row.weak && !row.answers));
+  const summary = element('div', 'matchup-group');
+  summary.append(element('strong', '', 'Shared or uncovered weaknesses'),
+    ...(risks.length ? risks.map(row => typeBadge(row.type.ID)) : [element('span', '', 'None')]));
+  const covered = rows.filter(row => row.hits.length).length;
+  $('matchup-content').replaceChildren(summary,
+    element('p', 'muted', `Recorded damaging moves hit ${covered} of ${rows.length} single types super effectively. Defensive matchups use Pokémon typing.`),
+    matchupTable(['Attack type', ...members.map(member => member.name), 'Weak', 'Resist / immune', 'Coverage moves'],
+      rows.map(({ type, weak, answers, hits, factors }) => [type.ID,
+        ...factors.map(value => [multiplierText(value), value > 1 ? 'matchup-weak' : value < 1 ? 'matchup-safe' : '']),
+        [weak, weak > 0 && !answers ? 'matchup-weak' : ''], [answers],
+        [hits.join(', ') || '—', hits.length ? 'matchup-safe' : '']])));
+}
+
+function renderTypeChart() {
+  const headers = matchupTypes.map(type => type.name);
+  $('type-chart').append(matchupTable(['Attacks ↓ / Defends →', ...headers], matchupTypes.map(attack =>
+    [attack.ID, ...matchupTypes.map(defender => {
+      const value = typeMultiplier(attack.ID, [defender.ID]);
+      return [multiplierText(value), value > 1 ? 'matchup-weak' : value < 1 ? 'matchup-safe' : ''];
+    })])));
+}
+
 function info(name, description) {
   const wrap = element('span', 'info');
   const nameNode = element('span', 'info-label', name);
@@ -313,7 +430,7 @@ function renderDetails() {
     stages.append(stage);
   }
   family.append(stages);
-  panel.append(hero, facts, family, learnset(mon));
+  panel.append(hero, facts, pokemonMatchups(mon, mon.ID === caught.ID ? entry : null), family, learnset(mon));
 }
 
 function setView(next) {
@@ -366,6 +483,7 @@ function statStrip(mon, entry) {
 
 function renderBox() {
   const team = teamRoutes();
+  renderTeamMatchups(team);
   $('team-count').textContent = `${team.length} / 6`;
   $('team-grid').replaceChildren(...Array.from({ length: 6 }, (_, i) => {
     const route = team[i];
@@ -418,14 +536,21 @@ function renderBox() {
       else row.append(element('span', 'muted', '—'));
       moves.append(row);
     }
-    card.append(identity, typing, traits, statStrip(mon, entry), moves);
+    card.append(identity, typing, traits, statStrip(mon, entry), moves, pokemonMatchups(mon, entry));
     return card;
   }));
   const caught = locations.filter(route => state.entries[route]);
   const query = normalize($('box-search').value);
+  const type = $('box-type').value;
+  const answer = $('box-answer').value;
+  const status = $('box-status').value;
   const matches = caught.filter(route => {
     const entry = state.entries[route];
-    return normalize([route, dex.species[entry.id].key, entry.nickname].join(' ')).includes(query);
+    const mon = dex.species[entry.id];
+    return normalize([route, mon.key, entry.nickname].join(' ')).includes(query) &&
+      (!type || mon.type.includes(Number(type))) &&
+      (!answer || typeMultiplier(Number(answer), mon.type) < 1) &&
+      (status === 'all' || Boolean(entry.dead) === (status === 'dead'));
   });
   $('box-count').textContent = String(caught.length);
   $('box-list').replaceChildren(...matches.map(route => {
@@ -669,5 +794,12 @@ $('species-query').oninput = renderChoices;
 $('encounter-tab').onclick = () => setView('encounters');
 $('box-tab').onclick = () => setView('box');
 $('box-search').oninput = renderBox;
+for (const id of ['box-type', 'box-answer']) {
+  const select = $(id);
+  matchupTypes.forEach(type => select.add(new Option(type.name, type.ID)));
+  select.onchange = renderBox;
+}
+$('box-status').onchange = renderBox;
+renderTypeChart();
 render();
 

@@ -44,12 +44,22 @@
       <div class="section-heading"><h2 id="team-title">Team</h2><span id="team-count"></span></div>
       <div id="team-grid" class="team-grid"></div>
     </section>
+    <details id="team-matchups" class="matchup-panel" hidden>
+      <summary>Team type coverage</summary>
+      <div id="matchup-content"></div>
+    </details>
     <section class="box catches" aria-labelledby="box-title">
       <div class="bar"><div><h2 id="box-title">Caught Pokémon</h2><p id="box-count"></p></div>
       <input id="box-search" type="search" placeholder="Search catches" aria-label="Search catches"></div>
+      <div class="box-filters">
+        <select id="box-type" aria-label="Filter by Pokémon type"><option value="">Any type</option></select>
+        <select id="box-answer" aria-label="Filter by resisted attack type"><option value="">Resists or is immune to…</option></select>
+        <select id="box-status" aria-label="Filter by catch status"><option value="all">All catches</option><option value="alive">Alive</option><option value="dead">Dead</option></select>
+      </div>
       <div id="box-list"></div>
     </section>
   </div>
+  <details id="type-chart" class="matchup-panel"><summary>Full type chart</summary></details>
   <footer><a href="https://dex.radicalred.net/" target="_blank" rel="noopener">Radical Red Dex ↗</a></footer>
 </main>
 <dialog id="picker">
