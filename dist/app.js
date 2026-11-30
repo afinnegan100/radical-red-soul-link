@@ -22,6 +22,7 @@ const mons = Object.values(dex.species).filter(mon => mon.ID && mon.key)
   .sort((a, b) => a.key.localeCompare(b.key));
 const $ = id => document.getElementById(id);
 const storageKey = 'rr-soul-link-v1';
+const backupFormat = 'radical-red-soul-link';
 let state = { entries: {}, cap: 15, save: null };
 try { Object.assign(state, JSON.parse(localStorage.getItem(storageKey))); } catch {}
 let selected = locations.find(route => state.entries[route]) ?? locations[0];
@@ -32,8 +33,13 @@ let activeTab = 'Level up';
 const tabs = ['Level up', 'Pre-evolution', 'TM / HM', 'Tutor', 'Egg', 'Event'];
 
 function persist() {
-  try { localStorage.setItem(storageKey, JSON.stringify(state)); }
-  catch { showError('Browser storage is unavailable. Changes will last until you close or reload this page.'); }
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(state));
+    return true;
+  } catch {
+    showError('Browser storage is unavailable. Changes will last until you close or reload this page.');
+    return false;
+  }
 }
 
 function element(tag, cls, content) {
@@ -807,6 +813,83 @@ function showError(message) {
   $('error').textContent = message;
   $('error').hidden = !message;
 }
+
+function readBackup(text) {
+  let backup;
+  try { backup = JSON.parse(text); }
+  catch { throw Error('This file is not valid JSON.'); }
+  if (backup?.format !== backupFormat || backup.version !== 1) {
+    throw Error('Choose an encounter backup exported by Radical Red Soul Link.');
+  }
+  const { entries, cap, save } = backup;
+  const isRecord = value => value && typeof value === 'object' && !Array.isArray(value);
+  const isInteger = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
+  const validId = (records, id) => Number.isInteger(id) && id > 0 && Object.hasOwn(records, id);
+  if (!isRecord(entries) || !isInteger(cap, 1, 100)) throw Error('The backup has invalid encounter data or level cap.');
+  if (save !== null && (!isRecord(save) || typeof save.name !== 'string' ||
+      !isInteger(save.trainerId, 0, 0xffffffff) ||
+      !['abilities', 'learnset', 'restricted', 'hardcore'].every(key => typeof save[key] === 'boolean'))) {
+    throw Error('The backup has invalid save settings.');
+  }
+
+  const verified = {};
+  for (const [route, entry] of Object.entries(entries)) {
+    if (!locations.includes(route)) throw Error('The backup contains an unknown location.');
+    if (!isRecord(entry) || !validId(dex.species, entry.id)) throw Error(`Invalid Pokémon at ${route}.`);
+    const { id, nickname = '', nature = 'Hardy', dead = false, team = false,
+      item = 0, moves = [], ability } = entry;
+    if (typeof nickname !== 'string' || nickname.length > 24 || !engine.natures.includes(nature) ||
+        typeof dead !== 'boolean' || typeof team !== 'boolean' || (dead && team) ||
+        (item !== 0 && !validId(dex.items, item)) || !Array.isArray(moves) || moves.length > 4 ||
+        !moves.every(move => move === 0 || validId(dex.moves, move))) {
+      throw Error(`Invalid catch details at ${route}.`);
+    }
+    const record = { id, nickname, nature, dead, team, item, moves };
+    if (ability !== undefined) {
+      if (!isRecord(ability) || !validId(dex.abilities, ability.id) || !isInteger(ability.slot, 0, 2) ||
+          !isInteger(ability.variant, 0, dex.abilities[ability.id].names.length - 1)) {
+        throw Error(`Invalid ability at ${route}.`);
+      }
+      record.ability = { id: ability.id, slot: ability.slot, variant: ability.variant };
+    }
+    verified[route] = record;
+  }
+  if (Object.values(verified).filter(entry => entry.team).length > 6) throw Error('The backup team has more than six Pokémon.');
+  return { entries: verified, cap, save };
+}
+
+$('export-encounters').onclick = () => {
+  showError('');
+  const data = JSON.stringify({ format: backupFormat, version: 1, ...state }, null, 2);
+  const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+  const link = element('a');
+  link.href = url;
+  link.download = `radical-red-encounters-${new Date().toISOString().slice(0, 10)}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  $('backup-status').textContent = 'Encounter backup exported.';
+};
+$('import-encounters').onclick = () => $('encounters-file').click();
+$('encounters-file').onchange = async () => {
+  const [file] = $('encounters-file').files;
+  $('encounters-file').value = '';
+  if (!file) return;
+  showError('');
+  $('backup-status').textContent = '';
+  try {
+    const backup = readBackup(await file.text());
+    if ((Object.keys(state.entries).length || state.save) &&
+        !confirm('Replace your current encounters and run settings with this backup?')) return;
+    state = backup;
+    selected = locations.find(route => state.entries[route]) ?? locations[0];
+    preview = undefined;
+    activeTab = 'Level up';
+    $('cap').value = state.cap;
+    const saved = persist();
+    render();
+    if (saved) $('backup-status').textContent = 'Encounter backup restored.';
+  } catch (error) { showError(error.message); }
+};
 
 function render() {
   const save = state.save;

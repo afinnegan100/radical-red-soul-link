@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="style.css">
 <script defer src="dex-data.js"></script>
 <script defer src="engine.js"></script>
-<script defer src="app.js?v=route-order-2"></script>
+<script defer src="app.js?v=encounter-backup-1"></script>
 </head>
 <body>
 <header class="top">
@@ -27,6 +27,12 @@
     <h1 id="view-title">Encounters</h1>
     <div class="save"><span class="dot" aria-hidden="true"></span><span id="save-status" role="status">Standard Dex data · No save imported</span><button id="clear-save" class="text" hidden>Disconnect</button></div>
   </section>
+  <div class="backup-tools" role="group" aria-label="Encounter backups">
+    <button id="export-encounters" type="button">Export encounters</button>
+    <button id="import-encounters" type="button">Import encounters</button>
+    <input id="encounters-file" type="file" accept=".json,application/json" hidden>
+    <span id="backup-status" role="status"></span>
+  </div>
   <div id="error" role="alert" hidden></div>
   <div id="encounter-view" class="layout">
     <section class="box">
