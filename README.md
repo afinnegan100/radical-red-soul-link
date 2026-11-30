@@ -2,6 +2,12 @@
 
 Open `dist/index.html` in a browser. This static app has no installation or build step.
 
+## GitHub Pages
+
+In the GitHub repository, open **Settings → Pages** and choose **GitHub Actions** as the source. Run **Deploy GitHub Pages** from the Actions tab for the first deployment. Changes to `dist/` on `main` deploy automatically after that. The workflow publishes only the static app in `dist/`.
+
+The site URL has its own browser storage. Each player can import their own save, and each browser profile keeps its own encounter box.
+
 Use **Import save** to select your emulator's in-game battery save after saving in Radical Red. The app reads the trainer ID and randomizer settings locally, then derives the abilities and level-up moves for each species.
 
 In **Encounters**, choose a location and species, then enter the catch's ability, held item, nature, and moves. Evolution buttons preview the family's possible abilities and learnsets. The level cap filters level-up and pre-evolution moves.
