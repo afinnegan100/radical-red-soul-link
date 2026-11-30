@@ -144,10 +144,14 @@ function coverageSummary(label, rows, count, tone, detail) {
 }
 
 function renderTeamMatchups(team) {
-  const panel = $('team-matchups');
-  panel.hidden = team.length === 0;
-  if (!team.length) return;
+  const target = $('matchup-content');
   const defense = coverageMode === 'defense';
+  $('coverage-defense').setAttribute('aria-pressed', String(defense));
+  $('coverage-offense').setAttribute('aria-pressed', String(!defense));
+  if (!team.length) {
+    target.replaceChildren(element('p', 'muted', 'Add a Pokémon to your team to see coverage.'));
+    return;
+  }
   const members = team.map(route => {
     const entry = state.entries[route];
     const mon = dex.species[entry.id];
@@ -165,7 +169,6 @@ function renderTeamMatchups(team) {
       above: cells.filter(({ value }) => value > 1).length,
       below: cells.filter(({ value }) => value !== null && value < 1).length };
   });
-  const target = $('matchup-content');
   const total = members.length;
   const threshold = Math.max(2, Math.ceil(total / 2));
   const critical = rows.filter(row => row.above >= threshold && row.above > row.below);
@@ -182,8 +185,6 @@ function renderTeamMatchups(team) {
     coverageSummary('No super-effective move', gaps, total, 'coverage-negative', (row,n) => `0/${n} hit`),
     coverageSummary('Super-effective coverage', hits, total, 'coverage-positive', (row,n) => `${row.above}/${n} hit`)
   ];
-  $('coverage-defense').setAttribute('aria-pressed', String(defense));
-  $('coverage-offense').setAttribute('aria-pressed', String(!defense));
   const headers = members.map(({ name, mon }) => {
     const heading = element('span', 'coverage-member');
     heading.append(sprite(mon), element('span', '', name));
@@ -192,7 +193,7 @@ function renderTeamMatchups(team) {
   const table = matchupTable([defense ? 'Attacking type' : 'Defending type', ...headers,
     ...(defense ? ['Weak', 'Resist / immune'] : ['Super-effective', 'Resisted / immune'])],
     rows.map(({ type, cells, above, below }) => [type.ID, ...cells.map(({ value, names }) => {
-      const tone = value === null || value === 1 ? '' :
+      const tone = value === 0 ? 'matchup-immune' : value === null || value === 1 ? '' :
         (defense ? value > 1 : value < 1) ? 'matchup-weak' : 'matchup-safe';
       return [value === null ? '—' : multiplierText(value), tone, names.join(', ') ||
         (value === null ? 'No recorded damaging move' : '')];
@@ -201,7 +202,8 @@ function renderTeamMatchups(team) {
   target.replaceChildren(element('p', 'muted', defense
     ? 'Damage taken by each team member based on typing. Resistance counts include immunities.'
     : `Best multiplier for each member’s recorded damaging moves against single types. ${hits.length} of ${rows.length} types hit super effectively.`),
-    ...summary, table);
+    ...summary, table,
+    element('p', 'muted', 'Type matchups exclude abilities, held items, and field effects.'));
 }
 
 function renderTypeChart() {

@@ -178,6 +178,7 @@ dialog::backdrop { background: #08090bc9; }
 .matchup-table td:last-child { min-width: 4rem; }
 .matchup-weak { background: #5e2932; color: #ffe0e4; }
 .matchup-safe { background: #204d3e; color: #c7ffeb; }
+.matchup-immune { background: #303748; color: #e1e8ff; font-weight: 700; }
 .team-card .matchup-panel { margin: 0; }
 
 .team-coverage { background: var(--panel); border-color: var(--edge); }
