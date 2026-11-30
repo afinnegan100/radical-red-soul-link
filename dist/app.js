@@ -167,20 +167,22 @@ function renderTeamMatchups(team) {
     });
     return { type, cells,
       above: cells.filter(({ value }) => value > 1).length,
-      below: cells.filter(({ value }) => value !== null && value < 1).length };
+      below: cells.filter(({ value }) => value > 0 && value < 1).length,
+      immune: cells.filter(({ value }) => value === 0).length };
   });
   const total = members.length;
   const threshold = Math.max(2, Math.ceil(total / 2));
-  const critical = rows.filter(row => row.above >= threshold && row.above > row.below);
-  const weak = rows.filter(row => row.above > row.below && !critical.includes(row));
-  const strong = rows.filter(row => row.below > row.above).sort((a,b) => b.below - a.below);
+  const answers = row => row.below + row.immune;
+  const critical = rows.filter(row => row.above >= threshold && row.above > answers(row));
+  const weak = rows.filter(row => row.above > answers(row) && !critical.includes(row));
+  const strong = rows.filter(row => answers(row) > row.above).sort((a,b) => answers(b) - answers(a));
   const gaps = rows.filter(row => row.above === 0);
   const hits = rows.filter(row => row.above > 0).sort((a,b) => b.above - a.above);
-  const weakText = (row, n) => `${row.above}/${n} weak · ${row.below}/${n} resist`;
+  const weakText = (row, n) => `${row.above}/${n} weak · ${row.below} resist · ${row.immune} immune`;
   const summary = defense ? [
     coverageSummary('Shared weaknesses', critical, total, 'coverage-negative', weakText),
     coverageSummary('Other weak spots', weak, total, 'coverage-negative', weakText),
-    coverageSummary('Defensive strengths', strong, total, 'coverage-positive', (row,n) => `${row.below}/${n} resist · ${row.above}/${n} weak`)
+    coverageSummary('Defensive strengths', strong, total, 'coverage-positive', (row,n) => `${row.below}/${n} resist · ${row.immune} immune · ${row.above} weak`)
   ] : [
     coverageSummary('No super-effective move', gaps, total, 'coverage-negative', (row,n) => `0/${n} hit`),
     coverageSummary('Super-effective coverage', hits, total, 'coverage-positive', (row,n) => `${row.above}/${n} hit`)
@@ -191,16 +193,17 @@ function renderTeamMatchups(team) {
     return heading;
   });
   const table = matchupTable([defense ? 'Attacking type' : 'Defending type', ...headers,
-    ...(defense ? ['Weak', 'Resist / immune'] : ['Super-effective', 'Resisted / immune'])],
-    rows.map(({ type, cells, above, below }) => [type.ID, ...cells.map(({ value, names }) => {
+    ...(defense ? ['Weak', 'Resist', 'Immune'] : ['Super-effective', 'Resisted', 'No effect'])],
+    rows.map(({ type, cells, above, below, immune }) => [type.ID, ...cells.map(({ value, names }) => {
       const tone = value === 0 ? 'matchup-immune' : value === null || value === 1 ? '' :
         (defense ? value > 1 : value < 1) ? 'matchup-weak' : 'matchup-safe';
       return [value === null ? '—' : multiplierText(value), tone, names.join(', ') ||
         (value === null ? 'No recorded damaging move' : '')];
     }), [above, above ? (defense ? 'matchup-weak' : 'matchup-safe') : ''],
-    [below, below ? (defense ? 'matchup-safe' : 'matchup-weak') : '']]));
+    [below, below ? (defense ? 'matchup-safe' : 'matchup-weak') : ''],
+    [immune, immune ? 'matchup-immune' : '']]));
   target.replaceChildren(element('p', 'muted', defense
-    ? 'Damage taken by each team member based on typing. Resistance counts include immunities.'
+    ? 'Damage taken by each team member based on typing.'
     : `Best multiplier for each member’s recorded damaging moves against single types. ${hits.length} of ${rows.length} types hit super effectively.`),
     ...summary, table,
     element('p', 'muted', 'Type matchups exclude abilities, held items, and field effects.'));
