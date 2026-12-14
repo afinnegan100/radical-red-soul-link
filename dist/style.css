@@ -25,6 +25,8 @@ button:disabled { opacity: .5; cursor: default; }
 .mark { display: grid; place-items: center; width: 38px; height: 38px; color: #24180e; background: var(--accent); border-radius: 11px; font-size: 1.45rem; font-weight: 800; }
 .cap { font-size: .85rem; color: var(--muted); }
 .cap input { width: 4.3rem; }
+.run-lives { color: #ffcf8b; }
+.run-lives span { color: var(--muted); margin-left: -.5rem; }
 .primary { background: var(--accent); color: #261a11; font-weight: 700; border-color: transparent; }
 .primary:hover { background: #ffca93; }
 main { max-width: 1370px; margin: auto; padding: clamp(1rem, 3vw, 2.5rem); }
@@ -132,6 +134,7 @@ a { color: var(--accent); }
 .editor-stats { margin-top: .7rem; }
 .catch-level { padding: .55rem 0; }
 .dead-status { color: #ffab9f; font-size: .8rem; font-weight: 650; padding-inline: .3rem; }
+.lives-badge { color: #9ee2bd; font-size: .8rem; white-space: nowrap; }
 .evolve-options { margin-top: 1rem; border-top: 1px solid var(--edge); padding-top: .75rem; }
 .evolve-option { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; margin-top: .4rem; }
 .stat-mode { margin: .45rem 0 .8rem; text-align: right; }

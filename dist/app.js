@@ -23,8 +23,15 @@ const mons = Object.values(dex.species).filter(mon => mon.ID && mon.key)
 const $ = id => document.getElementById(id);
 const storageKey = 'rr-soul-link-v1';
 const backupFormat = 'radical-red-soul-link';
-let state = { entries: {}, cap: 15, save: null };
+let state = { entries: {}, cap: 15, save: null, runLives: 10 };
 try { Object.assign(state, JSON.parse(localStorage.getItem(storageKey))); } catch {}
+if (!Number.isInteger(state.runLives) || state.runLives < 0 || state.runLives > 10) state.runLives = 10;
+for (const entry of Object.values(state.entries)) {
+  if (Number.isInteger(entry.lives)) entry.lives = Math.max(0, Math.min(3, entry.lives));
+  else entry.lives = entry.dead ? 0 : 3;
+  entry.dead = entry.lives === 0;
+  if (entry.dead) entry.team = false;
+}
 let selected = locations.find(route => state.entries[route]) ?? locations[0];
 let preview;
 let editing;
@@ -292,7 +299,7 @@ function renderRoutes() {
   const rows = locations.flatMap(route => {
     const entry = state.entries[route];
     const mon = dex.species[entry?.id];
-    if (filter === 'caught' && !entry || filter === 'empty' && entry || filter === 'team' && (!entry?.team || entry.dead)) return [];
+    if (filter === 'caught' && !entry || filter === 'empty' && entry || filter === 'team' && (!entry?.team || entry.lives === 0)) return [];
     if (!normalize(route + ' ' + (mon?.key ?? '') + ' ' + (entry?.nickname ?? '')).includes(query)) return [];
     const row = button('', 'route' + (route === selected ? ' selected' : ''), () => {
       selected = route;
@@ -306,7 +313,7 @@ function renderRoutes() {
     const icon = mon ? sprite(mon) : element('span', 'empty-icon', '+');
     const text = element('span', 'route-text');
     text.append(element('span', 'route-name', route), element('strong', '', entry?.nickname || mon?.key || 'Add Pokémon'));
-    row.append(icon, text, element('span', entry?.dead ? 'dead-status' : 'route-end', entry?.dead ? 'Dead' : entry?.team ? '◆ Team' : '›'));
+    row.append(icon, text, element('span', entry?.lives === 0 ? 'dead-status' : 'route-end', entry ? `${entry.lives} ♥` : entry?.team ? '◆ Team' : '›'));
     return [row];
   });
   $('routes').replaceChildren(...rows);
@@ -447,7 +454,7 @@ function renderDetails() {
   names.append(element('small', 'muted', mon.ID === caught.ID ? 'CAUGHT POKÉMON' : 'EVOLUTION PREVIEW'),
     element('h3', 'species-title', mon.key), ...[...new Set(mon.type)].map(typeBadge));
   if (entry.nickname) names.append(element('span', 'muted', entry.nickname));
-  if (entry.dead) names.append(element('span', 'dead-status', 'Dead'));
+  if (entry.lives === 0) names.append(element('span', 'dead-status', 'Dead'));
   const actions = element('div', 'actions');
   actions.append(button('Open in box', 'secondary', () => {
     setView('box');
@@ -539,7 +546,7 @@ function abilityName({id, variant}) {
 }
 
 function teamRoutes() {
-  return locations.filter(route => state.entries[route]?.team && !state.entries[route].dead);
+  return locations.filter(route => state.entries[route]?.team && state.entries[route].lives > 0);
 }
 
 function statStrip(mon, entry) {
@@ -623,7 +630,7 @@ function renderBox() {
     return normalize([route, mon.key, entry.nickname].join(' ')).includes(query) &&
       (!type || mon.type.includes(Number(type))) &&
       (!answer || typeMultiplier(Number(answer), mon.type) < 1) &&
-      (status === 'all' || Boolean(entry.dead) === (status === 'dead'));
+      (status === 'all' || (entry.lives === 0) === (status === 'dead'));
   });
   $('box-count').textContent = String(caught.length);
   $('box-list').replaceChildren(...matches.map(route => {
@@ -638,14 +645,14 @@ function renderBox() {
     const types = element('div', 'catch-types');
     types.append(...[...new Set(mon.type)].map(typeBadge));
     const teamButton = button(entry.team ? 'Remove from team' : 'Add to team', 'secondary', () => {
-      if (entry.dead) return;
+      if (entry.lives === 0) return;
       entry.team = !entry.team;
       persist();
       renderBox();
     });
     teamButton.disabled = !entry.team && team.length >= 6;
     if (teamButton.disabled) teamButton.title = 'Team is full';
-    row.append(open, types, entry.dead ? element('span', 'dead-status', 'Dead') : teamButton);
+    row.append(open, types, element('span', entry.lives === 0 ? 'dead-status' : 'lives-badge', `${entry.lives} / 3 lives`), entry.lives === 0 ? element('span', 'dead-status', 'Dead') : teamButton);
     return row;
   }));
   if (!matches.length) {
@@ -692,9 +699,9 @@ function editCatch(route, species, evolutionDraft) {
   nickname.maxLength = 24;
   nickname.value = entry.nickname ?? '';
   nicknameLabel.append(nickname);
-  const status = selectField('Status', [['Alive', 'alive'], ['Dead', 'dead']], entry.dead ? 'dead' : 'alive');
+  const lives = selectField('Lives', [['0 — Dead', 0], ['1 / 3', 1], ['2 / 3', 2], ['3 / 3', 3]], entry.lives ?? (entry.dead ? 0 : 3));
   const details = element('div', 'editor-grid');
-  details.append(nicknameLabel, status.wrapper, levelLabel, nature.wrapper, ability.wrapper, item.wrapper);
+  details.append(nicknameLabel, lives.wrapper, levelLabel, nature.wrapper, ability.wrapper, item.wrapper);
   const statTable = element('table', 'editor-stats');
   const header = statTable.createTHead().insertRow();
   for (const title of ['Stat', 'Base', 'IV', 'EV', 'Total']) {
@@ -736,7 +743,8 @@ function editCatch(route, species, evolutionDraft) {
     const draft = {
       ...entry,
       nickname: nickname.value.trim(),
-      dead: status.input.value === 'dead',
+      lives: Number(lives.input.value),
+      dead: Number(lives.input.value) === 0,
       nature: nature.input.value,
       item: Number(item.input.value),
       moves: moveFields.map(field => Number(field.input.value))
@@ -787,6 +795,7 @@ function editCatch(route, species, evolutionDraft) {
     event.preventDefault();
     const draft = read();
     delete draft.level;
+    draft.dead = draft.lives === 0;
     if (draft.dead) draft.team = false;
     state.entries[route] = draft;
     if (selected === route) {
@@ -822,10 +831,11 @@ function readBackup(text) {
     throw Error('Choose an encounter backup exported by Radical Red Soul Link.');
   }
   const { entries, cap, save } = backup;
+  const runLives = backup.runLives ?? 10;
   const isRecord = value => value && typeof value === 'object' && !Array.isArray(value);
   const isInteger = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
   const validId = (records, id) => Number.isInteger(id) && id > 0 && Object.hasOwn(records, id);
-  if (!isRecord(entries) || !isInteger(cap, 1, 100)) throw Error('The backup has invalid encounter data or level cap.');
+  if (!isRecord(entries) || !isInteger(cap, 1, 100) || !isInteger(runLives, 0, 10)) throw Error('The backup has invalid encounter data, level cap, or run lives.');
   if (save !== null && (!isRecord(save) || typeof save.name !== 'string' ||
       !isInteger(save.trainerId, 0, 0xffffffff) ||
       !['abilities', 'learnset', 'restricted', 'hardcore'].every(key => typeof save[key] === 'boolean'))) {
@@ -838,13 +848,14 @@ function readBackup(text) {
     if (!isRecord(entry) || !validId(dex.species, entry.id)) throw Error(`Invalid Pokémon at ${route}.`);
     const { id, nickname = '', nature = 'Hardy', dead = false, team = false,
       item = 0, moves = [], ability } = entry;
+    const lives = entry.lives ?? (dead ? 0 : 3);
     if (typeof nickname !== 'string' || nickname.length > 24 || !engine.natures.includes(nature) ||
-        typeof dead !== 'boolean' || typeof team !== 'boolean' || (dead && team) ||
+        typeof dead !== 'boolean' || !isInteger(lives, 0, 3) || (entry.lives !== undefined && dead !== (lives === 0)) || typeof team !== 'boolean' || (lives === 0 && team) ||
         (item !== 0 && !validId(dex.items, item)) || !Array.isArray(moves) || moves.length > 4 ||
         !moves.every(move => move === 0 || validId(dex.moves, move))) {
       throw Error(`Invalid catch details at ${route}.`);
     }
-    const record = { id, nickname, nature, dead, team, item, moves };
+    const record = { id, nickname, nature, lives, dead: lives === 0, team, item, moves };
     if (ability !== undefined) {
       if (!isRecord(ability) || !validId(dex.abilities, ability.id) || !isInteger(ability.slot, 0, 2) ||
           !isInteger(ability.variant, 0, dex.abilities[ability.id].names.length - 1)) {
@@ -855,7 +866,7 @@ function readBackup(text) {
     verified[route] = record;
   }
   if (Object.values(verified).filter(entry => entry.team).length > 6) throw Error('The backup team has more than six Pokémon.');
-  return { entries: verified, cap, save };
+  return { entries: verified, cap, save, runLives };
 }
 
 $('export-encounters').onclick = () => {
@@ -911,6 +922,14 @@ function render() {
 }
 
 $('cap').value = state.cap;
+$('run-lives').value = state.runLives;
+$('run-lives').addEventListener('input', () => {
+  const value = $('run-lives').valueAsNumber;
+  if (!Number.isInteger(value) || value < 0 || value > 10) return;
+  state.runLives = value;
+  persist();
+});
+$('run-lives').addEventListener('change', () => { $('run-lives').value = state.runLives; });
 $('cap').addEventListener('input', () => {
   const value = $('cap').valueAsNumber;
   if (!Number.isInteger(value) || value < 1 || value > 100) return;

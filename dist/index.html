@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="style.css">
 <script defer src="dex-data.js"></script>
 <script defer src="engine.js"></script>
-<script defer src="app.js?v=encounter-backup-1"></script>
+<script defer src="app.js?v=run-lives-1"></script>
 </head>
 <body>
 <header class="top">
@@ -18,6 +18,7 @@
   </nav>
   <div class="tools">
     <label class="cap">Level cap <input id="cap" type="number" min="1" max="100" value="15"></label>
+    <label class="cap run-lives">Run lives <input id="run-lives" type="number" min="0" max="10" value="10" aria-label="Run lives remaining"> <span>/ 10</span></label>
     <button id="import" class="primary">↑ Import save</button>
     <input id="file" type="file" accept=".sav,.srm,.bin" hidden>
   </div>
