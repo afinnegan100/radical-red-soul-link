@@ -561,6 +561,24 @@ function statStrip(mon, entry) {
   return strip;
 }
 
+function loseLife(route) {
+  const entry = state.entries[route];
+  if (!entry || entry.lives <= 0) return;
+  entry.lives -= 1;
+  entry.dead = entry.lives === 0;
+  if (entry.dead) entry.team = false;
+  persist();
+  renderBox();
+}
+
+function loseLifeButton(route, entry) {
+  const buttonNode = button('− Life', 'life-action', () => loseLife(route));
+  buttonNode.disabled = entry.lives <= 0;
+  buttonNode.setAttribute('aria-label', `Subtract one life from ${entry.nickname || dex.species[entry.id].key}`);
+  buttonNode.title = entry.lives > 0 ? 'Subtract one life' : 'No lives remaining';
+  return buttonNode;
+}
+
 function renderBox() {
   const team = teamRoutes();
   renderTeamMatchups(team);
@@ -616,7 +634,9 @@ function renderBox() {
       else row.append(element('span', 'muted', '—'));
       moves.append(row);
     }
-    card.append(identity, typing, traits, statStrip(mon, entry), moves, pokemonMatchups(mon, entry));
+    const lifeControls = element('div', 'life-controls');
+    lifeControls.append(element('span', 'lives-badge', `${entry.lives} / 3 lives`), loseLifeButton(route, entry));
+    card.append(identity, typing, traits, lifeControls, statStrip(mon, entry), moves, pokemonMatchups(mon, entry));
     return card;
   }));
   const caught = locations.filter(route => state.entries[route]);
@@ -652,7 +672,9 @@ function renderBox() {
     });
     teamButton.disabled = !entry.team && team.length >= 6;
     if (teamButton.disabled) teamButton.title = 'Team is full';
-    row.append(open, types, element('span', entry.lives === 0 ? 'dead-status' : 'lives-badge', `${entry.lives} / 3 lives`), entry.lives === 0 ? element('span', 'dead-status', 'Dead') : teamButton);
+    const lifeControls = element('div', 'life-controls');
+    lifeControls.append(element('span', entry.lives === 0 ? 'dead-status' : 'lives-badge', entry.lives === 0 ? 'Dead · 0 / 3' : `${entry.lives} / 3 lives`), loseLifeButton(route, entry));
+    row.append(open, types, lifeControls, entry.lives === 0 ? element('span', 'dead-status', 'Dead') : teamButton);
     return row;
   }));
   if (!matches.length) {

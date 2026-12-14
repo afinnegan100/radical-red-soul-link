@@ -135,6 +135,9 @@ a { color: var(--accent); }
 .catch-level { padding: .55rem 0; }
 .dead-status { color: #ffab9f; font-size: .8rem; font-weight: 650; padding-inline: .3rem; }
 .lives-badge { color: #9ee2bd; font-size: .8rem; white-space: nowrap; }
+.life-controls { display: flex; align-items: center; gap: .35rem; }
+.life-action { padding: .3rem .5rem; font-size: .76rem; white-space: nowrap; }
+.life-action:disabled { opacity: .45; }
 .evolve-options { margin-top: 1rem; border-top: 1px solid var(--edge); padding-top: .75rem; }
 .evolve-option { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; margin-top: .4rem; }
 .stat-mode { margin: .45rem 0 .8rem; text-align: right; }
@@ -148,6 +151,7 @@ a { color: var(--accent); }
   .team-grid { grid-template-columns: minmax(0, 1fr); }
   .catch-types { display: none; }
   .catch-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .catch-row .life-controls { grid-column: 1 / -1; justify-content: end; }
 }
 #error { padding: .7rem; border: 1px solid #ae675d; background: #382522; border-radius: 8px; margin-bottom: .8rem; }
 .backup-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .8rem; }
